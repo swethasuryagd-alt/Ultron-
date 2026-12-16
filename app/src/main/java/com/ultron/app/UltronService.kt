@@ -79,16 +79,30 @@ class UltronService : Service(), RecognitionListener, TextToSpeech.OnInitListene
     }
 
     private var voiceIndex = 0
+    private var presetIndex = 0
+    private val presets = listOf(
+        Triple("Deep Ultron", 0.55f, 0.9f),
+        Triple("Calm", 0.8f, 0.95f),
+        Triple("Normal", 1.0f, 1.0f),
+        Triple("Quick", 1.05f, 1.2f)
+    )
 
     fun cycleVoice(): String {
         val engine = tts ?: return "Voice engine isn't ready, boss."
+        presetIndex = (presetIndex + 1) % presets.size
+        val (name, pitch, rate) = presets[presetIndex]
+        engine.setPitch(pitch)
+        engine.setSpeechRate(rate)
         val voices = engine.voices
             ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
             ?.sortedBy { it.name } ?: emptyList()
-        if (voices.isEmpty()) return "Only one voice is installed on this phone, boss. Add more in Android text-to-speech settings."
-        voiceIndex = (voiceIndex + 1) % voices.size
-        engine.voice = voices[voiceIndex]
-        return "Voice changed to number ${voiceIndex + 1} of ${voices.size}."
+        var extra = ""
+        if (voices.size > 1) {
+            voiceIndex = (voiceIndex + 1) % voices.size
+            engine.voice = voices[voiceIndex]
+            extra = " Installed voice ${voiceIndex + 1} of ${voices.size}."
+        }
+        return "Voice set to $name.$extra"
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
@@ -110,6 +124,8 @@ class UltronService : Service(), RecognitionListener, TextToSpeech.OnInitListene
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale.US
+            tts?.setPitch(0.55f)
+            tts?.setSpeechRate(0.9f)
             speak("Ultron online. Ready, boss.")
         } else {
             onLog?.invoke("Voice engine failed to start.")

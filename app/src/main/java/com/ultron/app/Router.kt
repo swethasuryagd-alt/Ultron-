@@ -160,16 +160,20 @@ object Router {
         val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
         val step = maxOf(1, max / 5)
         val n = num(t)
+        val up = listOf("up", "increase", "raise", "louder", "higher", "more").any { t.contains(it) }
+        val down = listOf("down", "decrease", "lower", "reduce", "quieter", "softer").any { t.contains(it) }
+        if (up && cur >= max) return "Volume is already at maximum, boss."
+        if (down && cur <= 0) return "Volume is already at zero, boss."
         val target = when {
             t.contains("mute") -> 0
             t.contains("max") -> max
             n != null -> (n * max / 100).coerceIn(0, max)
-            t.contains("up") || t.contains("louder") -> (cur + step).coerceAtMost(max)
-            t.contains("down") || t.contains("quieter") -> (cur - step).coerceAtLeast(0)
+            up -> (cur + step).coerceAtMost(max)
+            down -> (cur - step).coerceAtLeast(0)
             else -> cur
         }
         am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-        return "Volume is at ${target * 100 / max} percent."
+        return "Volume is now at ${target * 100 / max} percent, boss."
     }
 
     private fun brightness(ctx: Context, t: String): String {
@@ -184,15 +188,19 @@ object Router {
         val cr = ctx.contentResolver
         val cur = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128)
         val n = num(t)
+        val up = listOf("up", "increase", "raise", "brighter", "higher", "more").any { t.contains(it) }
+        val down = listOf("down", "decrease", "lower", "reduce", "dimmer", "darker", "dim").any { t.contains(it) }
+        if (up && cur >= 255) return "Brightness is already at maximum, boss."
+        if (down && cur <= 0) return "Brightness is already at minimum, boss."
         val target = when {
             n != null -> (n * 255 / 100).coerceIn(0, 255)
-            t.contains("brighter") || t.contains("up") -> (cur + 40).coerceAtMost(255)
-            t.contains("dimmer") || t.contains("down") -> (cur - 40).coerceAtLeast(0)
+            up -> (cur + 40).coerceAtMost(255)
+            down -> (cur - 40).coerceAtLeast(0)
             else -> cur
         }
         Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
         Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, target)
-        return "Brightness is at ${target * 100 / 255} percent."
+        return "Brightness is now at ${target * 100 / 255} percent, boss."
     }
 
     private fun torch(ctx: Context, on: Boolean): String {

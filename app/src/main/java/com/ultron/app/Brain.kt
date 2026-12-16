@@ -47,7 +47,7 @@ object Brain {
     fun ask(ctx: Context, prompt: String, search: Boolean = false): String {
         val key = Prefs.get(ctx, "gemini_key")
         if (key.isBlank()) return "Gemini key is missing, boss. Add it in the Ultron app and save."
-        val models = discoverModels(key).ifEmpty { listOf("gemini-2.5-flash", "gemini-2.0-flash") }
+        val models = (listOf("gemini-flash-latest") + discoverModels(key).take(3) + listOf("gemini-2.5-flash", "gemini-2.0-flash")).distinct()
         var lastErr = ""
         for (m in models) {
             try {
