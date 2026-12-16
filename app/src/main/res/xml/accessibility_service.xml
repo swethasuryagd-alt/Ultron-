@@ -3,5 +3,5 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
-    android:description="Lets Ultron press buttons, scroll, go back, and go home for you."
+    android:description="@string/accessibility_desc"
     android:notificationTimeout="100" />
