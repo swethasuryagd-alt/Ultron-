@@ -16,11 +16,38 @@ object Prefs {
 }
 
 object Brain {
-    private val models = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+    private var cached: List<String>? = null
+
+    fun discoverModels(key: String): List<String> {
+        cached?.let { return it }
+        return try {
+            val c = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$key")
+                .openConnection() as HttpURLConnection
+            c.connectTimeout = 8000
+            c.readTimeout = 15000
+            val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("models")
+            val list = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val m = arr.getJSONObject(i)
+                val name = m.getString("name").removePrefix("models/")
+                val methods = m.optJSONArray("supportedGenerationMethods")
+                var ok = false
+                if (methods != null) for (j in 0 until methods.length()) {
+                    if (methods.getString(j) == "generateContent") ok = true
+                }
+                if (ok && name.contains("flash") && !name.contains("lite") &&
+                    !name.contains("tts") && !name.contains("image")) list.add(name)
+            }
+            list.sortedByDescending { it }.also { cached = it }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
 
     fun ask(ctx: Context, prompt: String, search: Boolean = false): String {
         val key = Prefs.get(ctx, "gemini_key")
         if (key.isBlank()) return "Gemini key is missing, boss. Add it in the Ultron app and save."
+        val models = discoverModels(key).ifEmpty { listOf("gemini-2.5-flash", "gemini-2.0-flash") }
         var lastErr = ""
         for (m in models) {
             try {

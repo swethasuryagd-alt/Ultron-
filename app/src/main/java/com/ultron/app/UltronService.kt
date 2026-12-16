@@ -33,6 +33,7 @@ class UltronService : Service(), RecognitionListener, TextToSpeech.OnInitListene
         private const val CH = "ultron"
         private const val NID = 7
         fun say(msg: String) { instance?.speak(msg) }
+        fun nextVoice(): String = instance?.cycleVoice() ?: "Start Ultron first, boss."
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -75,6 +76,19 @@ class UltronService : Service(), RecognitionListener, TextToSpeech.OnInitListene
             setRecognitionListener(this@UltronService)
         }
         main.postDelayed({ listen() }, 1500)
+    }
+
+    private var voiceIndex = 0
+
+    fun cycleVoice(): String {
+        val engine = tts ?: return "Voice engine isn't ready, boss."
+        val voices = engine.voices
+            ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+            ?.sortedBy { it.name } ?: emptyList()
+        if (voices.isEmpty()) return "Only one voice is installed on this phone, boss. Add more in Android text-to-speech settings."
+        voiceIndex = (voiceIndex + 1) % voices.size
+        engine.voice = voices[voiceIndex]
+        return "Voice changed to number ${voiceIndex + 1} of ${voices.size}."
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY

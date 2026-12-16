@@ -39,6 +39,11 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { addView(col) })
 
+        col.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ultron_hero)
+            adjustViewBounds = true
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        })
         col.addView(TextView(this).apply { text = "ULTRON"; textSize = 28f; gravity = Gravity.CENTER })
 
         val keyBox = EditText(this).apply {
@@ -89,6 +94,10 @@ class MainActivity : Activity() {
             )
         })
 
+        col.addView(button("Turn on Accessibility control (scroll, play, back, close)") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+
         typeBox = EditText(this).apply { hint = "Type to Ultron" }
         col.addView(typeBox)
         col.addView(button("Send") {
@@ -112,6 +121,21 @@ class MainActivity : Activity() {
         log = TextView(this).apply { textSize = 14f; setPadding(0, 30, 0, 0) }
         col.addView(log)
         UltronService.onLog = { m -> runOnUiThread { say(m) } }
+        val handler = android.os.Handler(mainLooper)
+        val tick = object : Runnable {
+            override fun run() {
+                val color = when (UltronService.mode) {
+                    "friend" -> 0xFF0F3B2A.toInt()
+                    "class" -> 0xFF3B2F0F.toInt()
+                    "game" -> 0xFF3B0F0F.toInt()
+                    else -> 0xFF0B1220.toInt()
+                }
+                col.setBackgroundColor(color)
+                (col.parent as? android.view.View)?.setBackgroundColor(color)
+                handler.postDelayed(this, 1000)
+            }
+        }
+        handler.post(tick)
     }
 
     private fun askPermissions() {

@@ -33,6 +33,12 @@ object Router {
     private fun num(t: String): Int? = Regex("\\d+").find(t)?.value?.toIntOrNull()
 
     fun handle(ctx: Context, raw: String): String {
+        val r = route(ctx, raw)
+        Memory.add(ctx, raw, r)
+        return r
+    }
+
+    private fun route(ctx: Context, raw: String): String {
         val t = raw.lowercase(Locale.getDefault()).trim()
         if (t.isEmpty()) return "Say that again, boss."
         return try {
@@ -63,17 +69,73 @@ object Router {
                 t == "resume" || t == "play music" -> mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PLAY, "Playing.")
                 t == "next" || t == "next song" -> mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, "Next track.")
                 t == "previous" || t == "previous song" -> mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Previous track.")
+                t == "play a song" || t == "play song" || t == "play a tamil song" || t == "play tamil song" -> playGeneric(ctx)
+                t.startsWith("remind me") -> reminder(ctx, t)
+                t.contains("change voice") || t.contains("another voice") -> UltronService.nextVoice()
+                t == "go back" || t == "back" -> accessAction { it.back(); "Going back, boss." }
+                t == "go home" || t == "home" -> accessAction { it.home(); "Home screen, boss." }
+                t == "recent apps" || t == "recents" -> accessAction { it.recents(); "Recent apps, boss." }
+                t == "scroll" || t == "scroll down" || t == "next reel" || t == "next video" -> accessAction { it.swipeUp(); "Next, boss." }
+                t.startsWith("close ") -> closeApp(ctx, t.removePrefix("close ").trim())
                 t.startsWith("play ") -> playSong(ctx, t.removePrefix("play song ").removePrefix("play ").trim())
                 t.startsWith("alarm ") -> alarm(ctx, t)
                 t.contains("screen on") || t.contains("wake screen") -> screenOn(ctx)
-                t.contains("screen off") || t.contains("lock screen") -> lockScreen(ctx)
+                t.contains("screen off") || t.contains("lock screen") || t.contains("turn off the screen") || t.contains("turn off screen") || t.contains("lock the phone") -> lockScreen(ctx)
                 t.contains("ideas") || t.contains("suggest") ->
                     Brain.ask(ctx, "$SYS Suggest three useful things I could do right now, one short line each.", true)
-                else -> Brain.ask(ctx, "$SYS\nBoss says: $raw", true)
+                else -> Brain.ask(ctx, "$SYS\nRecent conversation:\n${Memory.recent(ctx)}\nBoss says: $raw", true)
             }
         } catch (e: Exception) {
             "Something broke, boss: ${e.message}"
         }
+    }
+
+    private fun playGeneric(ctx: Context): String {
+        ctx.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode("tamil top hits")))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        Handler(Looper.getMainLooper()).postDelayed({ pressSpotifyPlay(ctx) }, 4000)
+        return "Opening Tamil top hits on Spotify and pressing play, boss."
+    }
+
+    private fun reminder(ctx: Context, t: String): String {
+        val text = t.removePrefix("remind me to ").removePrefix("remind me ").substringBefore(" at ").trim()
+        val timePart = t.substringAfter(" at ", "")
+        val h0 = num(timePart) ?: return "Tell me the time, like: remind me to call mom at 7 pm."
+        val pm = timePart.contains("pm")
+        val h = when {
+            pm && h0 < 12 -> h0 + 12
+            !pm && h0 == 12 -> 0
+            else -> h0
+        }
+        val min = Regex(":(\\d{2})").find(timePart)?.groupValues?.get(1)?.toInt() ?: 0
+        ctx.startActivity(
+            Intent(AlarmClock.ACTION_SET_ALARM)
+                .putExtra(AlarmClock.EXTRA_HOUR, h)
+                .putExtra(AlarmClock.EXTRA_MINUTES, min)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, text)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        return "Reminder set: $text at %02d:%02d.".format(h, min)
+    }
+
+    private fun pressSpotifyPlay(ctx: Context) {
+        val acc = UltronAccessibility.instance
+        if (acc != null && acc.clickByDescription(listOf("play"))) return
+        mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PLAY, "")
+    }
+
+    private fun accessAction(block: (UltronAccessibility) -> String): String {
+        val acc = UltronAccessibility.instance ?: return "Turn on Accessibility control in the Ultron app first, boss."
+        return block(acc)
+    }
+
+    private fun closeApp(ctx: Context, name: String): String {
+        val acc = UltronAccessibility.instance ?: return "Turn on Accessibility control in the Ultron app first, boss."
+        acc.home()
+        return "Sent you to the home screen. Android keeps $name running in the background, boss."
     }
 
     private fun friendMode(ctx: Context, t: String): String {
@@ -310,4 +372,14 @@ object Router {
         dpm.lockNow()
         return "Screen locked."
     }
+}
+
+object Memory {
+    fun add(ctx: Context, said: String, did: String) {
+        val old = Prefs.get(ctx, "history").split("\n").filter { it.isNotBlank() }
+        val updated = (old + "Boss: $said | Ultron: ${did.take(120)}").takeLast(20)
+        Prefs.set(ctx, "history", updated.joinToString("\n"))
+    }
+
+    fun recent(ctx: Context): String = Prefs.get(ctx, "history")
 }
