@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -162,10 +163,38 @@ class UltronService : Service(), RecognitionListener, TextToSpeech.OnInitListene
         main.post {
             try {
                 recognizer?.cancel()
+                quietStart()
+                val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                val prevNotif = am.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION)
+                val prevSys = am.getStreamVolume(android.media.AudioManager.STREAM_SYSTEM)
+                am.setStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, 0, 0)
+                am.setStreamVolume(android.media.AudioManager.STREAM_SYSTEM, 0, 0)
                 recognizer?.startListening(intent)
+                main.postDelayed({
+                    am.setStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, prevNotif, 0)
+                    am.setStreamVolume(android.media.AudioManager.STREAM_SYSTEM, prevSys, 0)
+                }, 800)
             } catch (e: Exception) {
                 main.postDelayed({ listen() }, 1000)
             }
+        }
+    }
+
+    private val beepStreams = intArrayOf(AudioManager.STREAM_SYSTEM, AudioManager.STREAM_NOTIFICATION)
+
+    // Mute the system sounds only while the microphone starts, so the start beep is silent.
+    private fun quietStart() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        for (stream in beepStreams) {
+            try { am.adjustStreamVolume(stream, AudioManager.ADJUST_MUTE, 0) } catch (e: Exception) { }
+        }
+        main.postDelayed({ unmuteBeeps() }, 600)
+    }
+
+    private fun unmuteBeeps() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        for (stream in beepStreams) {
+            try { am.adjustStreamVolume(stream, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) { }
         }
     }
 

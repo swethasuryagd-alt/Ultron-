@@ -282,6 +282,7 @@ cmdForm.addEventListener('submit', e => { e.preventDefault(); ask(cmdInput.value
 document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => {
   const tab = btn.dataset.tab;
   if (tab === 'home') showScreen('home');
+  else if (tab === 'settings' && window.Android) Android.openSettings();
   else if (tab === 'settings') showScreen('settings');
   else if (tab === 'chat'){ openSheet(); cmdInput.focus(); }
   else if (tab === 'more' && window.Android) Android.openSettings();
