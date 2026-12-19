@@ -192,7 +192,7 @@ object Router {
             else -> cur
         }
         am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-        return "Volume is now at ${target * 100 / max} percent, boss."
+        return "Volume is now at level $target out of $max, boss."
     }
 
     private fun brightness(ctx: Context, t: String): String {
@@ -219,7 +219,7 @@ object Router {
         }
         Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
         Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, target)
-        return "Brightness is now at ${target * 100 / 255} percent, boss."
+        return "Brightness is now at level $target out of 255, boss."
     }
 
     private fun torch(ctx: Context, on: Boolean): String {
