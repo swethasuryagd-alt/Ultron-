@@ -35,9 +35,8 @@ object Brain {
                 if (methods != null) for (j in 0 until methods.length()) {
                     if (methods.getString(j) == "generateContent") ok = true
                 }
-                if (ok && name.startsWith("gemini") && !name.contains("embedding") &&
-                    !name.contains("tts") && !name.contains("image") && !name.contains("audio") &&
-                    !name.contains("live")) list.add(name)
+                if (ok && name.contains("flash") && !name.contains("lite") &&
+                    !name.contains("tts") && !name.contains("image")) list.add(name)
             }
             list.sortedByDescending { it }.also { cached = it }
         } catch (e: Exception) {
@@ -48,11 +47,9 @@ object Brain {
     fun ask(ctx: Context, prompt: String, search: Boolean = false): String {
         val key = Prefs.get(ctx, "gemini_key")
         if (key.isBlank()) return "Gemini key is missing, boss. Add it in the Ultron app and save."
-        val models = (listOf(Prefs.get(ctx, "model"), "gemini-flash-latest") + discoverModels(key) + listOf("gemini-2.5-flash-lite", "gemini-2.0-flash"))
-            .filter { it.isNotBlank() }.distinct()
+        val models = (listOf("gemini-flash-latest") + discoverModels(key).take(3) + listOf("gemini-2.5-flash", "gemini-2.0-flash")).distinct()
         var lastErr = ""
-        val attempts = models.flatMap { name -> listOf("v1beta", "v1").map { ver -> Pair(ver, name) } }
-        for ((ver, m) in attempts) {
+        for (m in models) {
             try {
                 val body = JSONObject()
                 body.put(
@@ -60,7 +57,7 @@ object Brain {
                     JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt))))
                 )
                 if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
-                val conn = URL("https://generativelanguage.googleapis.com/$ver/models/$m:generateContent?key=$key")
+                val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent?key=$key")
                     .openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
@@ -71,16 +68,13 @@ object Brain {
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val text = stream?.bufferedReader()?.readText() ?: ""
-                if (code !in 200..299) { lastErr = "$ver $m returned $code: " + text.take(220); continue }
+                if (code !in 200..299) { lastErr = "$m returned $code"; continue }
                 val parts = JSONObject(text).getJSONArray("candidates")
                     .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
                 val sb = StringBuilder()
                 for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text"))
                 val out = sb.toString().trim()
-                if (out.isNotEmpty()) {
-                    Prefs.set(ctx, "model", m)
-                    return out
-                }
+                if (out.isNotEmpty()) return out
             } catch (e: Exception) {
                 lastErr = e.message ?: "unknown error"
             }

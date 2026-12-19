@@ -104,7 +104,6 @@ class SettingsActivity : Activity() {
         } else {
             list.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-        list.add("com.termux.permission.RUN_COMMAND")
         requestPermissions(list.toTypedArray(), 1)
     }
 }

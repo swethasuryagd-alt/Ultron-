@@ -75,10 +75,7 @@ object Router {
                 t == "go back" || t == "back" -> accessAction { it.back(); "Going back, boss." }
                 t == "go home" || t == "home" -> accessAction { it.home(); "Home screen, boss." }
                 t == "recent apps" || t == "recents" -> accessAction { it.recents(); "Recent apps, boss." }
-                t.contains("auto scroll") || t.contains("start scrolling") -> accessAction { it.startAutoScroll(); "Auto scrolling, boss. Say stop scrolling to end." }
-                t.contains("stop scrolling") -> accessAction { it.stopAutoScroll(); "Stopped scrolling, boss." }
                 t == "scroll" || t == "scroll down" || t == "next reel" || t == "next video" -> accessAction { it.swipeUp(); "Next, boss." }
-                t.startsWith("adb ") -> adbCommand(ctx, t.removePrefix("adb ").trim())
                 t.startsWith("close ") -> closeApp(ctx, t.removePrefix("close ").trim())
                 t.startsWith("play ") -> playSong(ctx, t.removePrefix("play song ").removePrefix("play ").trim())
                 t.startsWith("alarm ") -> alarm(ctx, t)
@@ -103,9 +100,6 @@ object Router {
     }
 
     private fun reminder(ctx: Context, t: String): String {
-        if (Intent(AlarmClock.ACTION_SET_ALARM).resolveActivity(ctx.packageManager) == null) {
-            return "This phone has no clock app that accepts alarms, boss."
-        }
         val text = t.removePrefix("remind me to ").removePrefix("remind me ").substringBefore(" at ").trim()
         val timePart = t.substringAfter(" at ", "")
         val h0 = num(timePart) ?: return "Tell me the time, like: remind me to call mom at 7 pm."
@@ -125,19 +119,6 @@ object Router {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         return "Reminder set: $text at %02d:%02d.".format(h, min)
-    }
-
-    private fun adbCommand(ctx: Context, cmd: String): String {
-        val n = num(cmd)
-        val shell = when {
-            cmd.contains("wake") || cmd.contains("screen on") -> "input keyevent KEYCODE_WAKEUP"
-            cmd.contains("swipe") || cmd.contains("scroll") -> "input swipe 540 1500 540 500"
-            cmd.contains("brightness") && n != null ->
-                "settings put system screen_brightness_mode 0; settings put system screen_brightness " + (n * 255 / 100).coerceIn(0, 255)
-            cmd.contains("volume") && n != null -> "cmd media_session volume --stream 3 --set " + n.coerceIn(0, 15)
-            else -> return "Tell me the ADB action, boss: wake, swipe, brightness 50, or volume 5."
-        }
-        return if (Adb.run(ctx, shell)) "Sent to ADB, boss." else "Termux didn't respond. Check the Termux setup in Settings."
     }
 
     private fun pressSpotifyPlay(ctx: Context) {
@@ -192,7 +173,7 @@ object Router {
             else -> cur
         }
         am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-        return "Volume is now at level $target out of $max, boss."
+        return "Volume is now at ${target * 100 / max} percent, boss."
     }
 
     private fun brightness(ctx: Context, t: String): String {
@@ -219,7 +200,7 @@ object Router {
         }
         Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
         Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, target)
-        return "Brightness is now at level $target out of 255, boss."
+        return "Brightness is now at ${target * 100 / 255} percent, boss."
     }
 
     private fun torch(ctx: Context, on: Boolean): String {
@@ -364,9 +345,6 @@ object Router {
     }
 
     private fun alarm(ctx: Context, t: String): String {
-        if (Intent(AlarmClock.ACTION_SET_ALARM).resolveActivity(ctx.packageManager) == null) {
-            return "This phone has no clock app that accepts alarms, boss."
-        }
         val h0 = num(t) ?: return "Which hour, boss?"
         val pm = t.contains("pm")
         val h = when {

@@ -16,15 +16,6 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
-    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
-
-    <queries>
-        <package android:name="com.termux" />
-        <intent>
-            <action android:name="android.intent.action.SET_ALARM" />
-        </intent>
-    </queries>
-
     <application
         android:label="Ultron"
         android:icon="@android:drawable/sym_def_app_icon"
