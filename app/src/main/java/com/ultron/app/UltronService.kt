@@ -81,11 +81,26 @@ class UltronService : Service(), RecognitionListener, TextToSpeech.OnInitListene
     private var voiceIndex = 0
     private var presetIndex = 0
     private val presets = listOf(
+        Triple("Deep Male", 0.4f, 0.85f),
         Triple("Deep Ultron", 0.55f, 0.9f),
         Triple("Calm", 0.8f, 0.95f),
         Triple("Normal", 1.0f, 1.0f),
         Triple("Quick", 1.05f, 1.2f)
     )
+
+    private fun applyMale() {
+        val engine = tts ?: return
+        engine.setPitch(0.4f)
+        engine.setSpeechRate(0.85f)
+        val male = engine.voices
+            ?.filter {
+                val n = it.name.lowercase()
+                it.locale.language == "en" && !it.isNetworkConnectionRequired &&
+                    n.contains("male") && !n.contains("female")
+            }
+            ?.sortedBy { it.name }
+        male?.firstOrNull()?.let { engine.voice = it }
+    }
 
     fun cycleVoice(): String {
         val engine = tts ?: return "Voice engine isn't ready, boss."
@@ -124,8 +139,7 @@ class UltronService : Service(), RecognitionListener, TextToSpeech.OnInitListene
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale.US
-            tts?.setPitch(0.55f)
-            tts?.setSpeechRate(0.9f)
+            applyMale()
             speak("Ultron online. Ready, boss.")
         } else {
             onLog?.invoke("Voice engine failed to start.")
