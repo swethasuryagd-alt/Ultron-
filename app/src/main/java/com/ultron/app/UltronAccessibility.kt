@@ -47,6 +47,27 @@ class UltronAccessibility : AccessibilityService() {
         return false
     }
 
+    private val scrollHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var autoScroll = false
+    private val scrollTick = object : Runnable {
+        override fun run() {
+            if (!autoScroll) return
+            swipeUp()
+            scrollHandler.postDelayed(this, 4000)
+        }
+    }
+
+    fun startAutoScroll() {
+        if (autoScroll) return
+        autoScroll = true
+        scrollHandler.post(scrollTick)
+    }
+
+    fun stopAutoScroll() {
+        autoScroll = false
+        scrollHandler.removeCallbacks(scrollTick)
+    }
+
     fun swipeUp() {
         val dm = resources.displayMetrics
         val x = dm.widthPixels / 2f

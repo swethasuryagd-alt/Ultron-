@@ -36,7 +36,28 @@ class NotifListener : NotificationListenerService() {
         "com.google.android.apps.messaging", "com.facebook.orca"
     )
 
+    // Game mode: decline calls and reply to messages for you, without speaking.
+    private fun handleGame(sbn: StatusBarNotification) {
+        val n = sbn.notification
+        if (n.category == Notification.CATEGORY_CALL) {
+            if (checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                try { (getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).endCall() } catch (e: Exception) { }
+            }
+            UltronService.say("A call came in while you're gaming, boss. I declined it.")
+            return
+        }
+        if (sbn.packageName !in messagingApps) return
+        val action = n.actions?.firstOrNull { it.remoteInputs?.isNotEmpty() == true } ?: return
+        val title = n.extras.getString(Notification.EXTRA_TITLE) ?: "a friend"
+        Friends.action = action
+        Friends.draft = "I'm in game mode right now. I'll reply soon."
+        Friends.from = title
+        val result = Friends.sendPending(this)
+        UltronService.say("Replied to $title that you're gaming. $result")
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (UltronService.mode == "game") { handleGame(sbn); return }
         if (UltronService.mode != "friend") return
         if (sbn.packageName !in messagingApps) return
         val extras = sbn.notification.extras
