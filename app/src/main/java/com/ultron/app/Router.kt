@@ -79,6 +79,11 @@ object Router {
                 t.contains("auto scroll") || t.contains("start scrolling") -> accessAction { it.startAutoScroll(); "Auto scrolling, boss. Say stop scrolling to end." }
                 t.contains("stop scrolling") -> accessAction { it.stopAutoScroll(); "Stopped scrolling, boss." }
                 t == "scroll" || t == "scroll down" || t == "next reel" || t == "next video" -> accessAction { it.swipeUp(); "Next, boss." }
+                t.startsWith("set other phone to ") -> {
+                    Prefs.set(ctx, "other_device", t.removePrefix("set other phone to ").replace(" ", "").trim())
+                    "Other phone saved, boss."
+                }
+                t.contains("other phone") -> otherPhone(ctx, t.replace(",", "").replace("control the other phone", "").replace("other phone", "").trim())
                 t.startsWith("adb ") -> adbCommand(ctx, t.removePrefix("adb ").trim())
                 t.startsWith("close ") -> closeApp(ctx, t.removePrefix("close ").trim())
                 t.startsWith("play ") -> playSong(ctx, t.removePrefix("play song ").removePrefix("play ").trim())
@@ -146,6 +151,38 @@ object Router {
         "game" -> "You are ULTRON. The boss is gaming. Keep answers to two short sentences."
         else -> SYS
     }
+
+    private fun otherPhone(ctx: Context, cmd: String): String {
+        val serial = Prefs.get(ctx, "other_device")
+        if (serial.isBlank()) return "Tell me the other phone first, boss. Say: set other phone to IP and port."
+        val n = num(cmd)
+        val shell = when {
+            cmd.contains("wake") || cmd.contains("screen on") -> "input keyevent KEYCODE_WAKEUP"
+            cmd.contains("swipe") || cmd.contains("scroll") -> "input swipe 540 1500 540 500"
+            cmd.contains("home") -> "input keyevent KEYCODE_HOME"
+            cmd.contains("back") -> "input keyevent KEYCODE_BACK"
+            cmd.contains("lock") || cmd.contains("screen off") -> "input keyevent KEYCODE_POWER"
+            cmd.contains("brightness") && n != null ->
+                "settings put system screen_brightness_mode 0; settings put system screen_brightness " + (n * 255 / 100).coerceIn(0, 255)
+            cmd.contains("volume") && n != null -> "cmd media_session volume --stream 3 --set " + n.coerceIn(0, 15)
+            cmd.startsWith("open ") -> {
+                val pkg = appPackage(cmd.removePrefix("open ").trim()) ?: return "I don't know that app yet, boss."
+                "monkey -p $pkg -c android.intent.category.LAUNCHER 1"
+            }
+            else -> return "Tell me the action, boss: wake, swipe, home, back, lock, brightness 50, volume 5, or open an app."
+        }
+        return if (Adb.runOn(ctx, serial, shell)) "Sent to the other phone, boss." else "Termux didn't respond. Check the connection."
+    }
+
+    private fun appPackage(name: String): String? = mapOf(
+        "instagram" to "com.instagram.android",
+        "whatsapp" to "com.whatsapp",
+        "youtube" to "com.google.android.youtube",
+        "spotify" to "com.spotify.music",
+        "chrome" to "com.android.chrome",
+        "settings" to "com.android.settings",
+        "camera" to "com.android.camera"
+    ).entries.firstOrNull { name.contains(it.key) }?.value
 
     private fun pressSpotifyPlay(ctx: Context) {
         val acc = UltronAccessibility.instance
